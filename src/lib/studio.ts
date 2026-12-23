@@ -5,13 +5,13 @@ export const studio = {
 };
 
 export const chapters = [
-  { id: "impression", index: "01", label: "First impression" },
-  { id: "disconnect", index: "02", label: "The gap" },
-  { id: "transform", index: "03", label: "Transformation" },
-  { id: "design", index: "04", label: "Design" },
-  { id: "build", index: "05", label: "Build" },
-  { id: "screens", index: "06", label: "Every screen" },
-  { id: "perform", index: "07", label: "Performance" },
+  { id: "impression", index: "01", label: "Approach" },
+  { id: "disconnect", index: "02", label: "Apart" },
+  { id: "transform", index: "03", label: "Rebuild" },
+  { id: "design", index: "04", label: "Inside" },
+  { id: "screens", index: "05", label: "Screens" },
+  { id: "build", index: "06", label: "Structure" },
+  { id: "perform", index: "07", label: "Studio" },
   { id: "close", index: "08", label: "Begin" },
 ] as const;
 

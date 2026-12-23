@@ -1,16 +1,34 @@
 import { Link } from "@tanstack/react-router";
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { InquiryForm } from "@/components/site/InquiryForm";
+import { registerStorySeek } from "@/lib/story-scroll";
 import { services } from "@/lib/studio";
+
+const marks: Record<string, string> = {
+  impression: "intro",
+  disconnect: "apart",
+  transform: "rebuild",
+  design: "inside",
+  screens: "devices",
+  build: "architecture",
+  perform: "finale",
+};
 
 export function Experience() {
   const rootRef = useRef<HTMLDivElement>(null);
+  const [motionOn, setMotionOn] = useState(false);
 
   useLayoutEffect(() => {
     const root = rootRef.current;
     if (!root) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    root.querySelector(".world")?.classList.add("is-motion");
+    setMotionOn(true);
+
     let dead = false;
     let revert: (() => void) | undefined;
+    let unregister = () => {};
 
     void (async () => {
       const [{ default: gsap }, { ScrollTrigger }] = await Promise.all([
@@ -19,233 +37,274 @@ export function Experience() {
       ]);
       if (dead) return;
       gsap.registerPlugin(ScrollTrigger);
-      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
       const ctx = gsap.context(() => {
-        const desktop = window.matchMedia("(min-width: 768px)").matches;
-        const span = desktop ? "+=150%" : "+=85%";
+        const wide = window.matchMedia("(min-width: 768px)").matches;
+        const d = wide ? 1 : 0.46;
+        const w0 = wide ? 860 : Math.min(340, window.innerWidth - 28);
+        const h0 = wide ? 500 : 420;
 
-        const pin = (id: string) => {
-          const trigger = root.querySelector(`#${id}`);
-          if (!trigger) return null;
-          return {
-            trigger,
-            start: "top top",
-            end: span,
-            pin: true,
-            scrub: 0.65,
-            anticipatePin: 1,
-          };
-        };
+        gsap.set(".browser", { width: w0, height: h0, transformOrigin: "50% 50%" });
+        gsap.set(".beat", { autoAlpha: 0 });
+        gsap.set(".b-intro", { autoAlpha: 1 });
+        if (!wide) gsap.set(".rig", { y: -28 });
 
-        const ch1 = gsap.timeline({ scrollTrigger: pin("impression") ?? undefined });
-        ch1
-          .fromTo(".mark", { scale: 1, y: 0 }, { scale: 1.14, y: -28, duration: 1 }, 0)
-          .fromTo(".line-b", { y: 16 }, { y: 0, duration: 0.6 }, 0.25);
-
-        const ch2 = gsap.timeline({ scrollTrigger: pin("disconnect") ?? undefined });
-        ch2
-          .fromTo(".browser", { scale: 0.94, rotateX: 8, y: 16 }, { scale: 1, rotateX: 0, y: 0, duration: 0.4 }, 0)
-          .to(".g-nav", { y: -28, x: -10, duration: 0.5 }, 0.4)
-          .to(".g-title", { x: 22, duration: 0.5 }, 0.42)
-          .to(".g-cards", { y: 48, duration: 0.55 }, 0.45);
-
-        const ch3 = gsap.timeline({ scrollTrigger: pin("transform") ?? undefined });
-        ch3.fromTo(".after-hero", { scale: 1.08 }, { scale: 1, duration: 1 }, 0);
-
-        const ch4 = gsap.timeline({ scrollTrigger: pin("design") ?? undefined });
-        ch4.fromTo(".detail-photo", { scale: 1.08 }, { scale: 1, duration: 1 }, 0);
-
-        const ch5 = gsap.timeline({ scrollTrigger: pin("build") ?? undefined });
-        ch5
-          .to(".layer-visual", { y: -28, duration: 0.7 }, 0.2)
-          .to(".layer-base", { y: 28, duration: 0.7 }, 0.2);
-
-        const ch6 = gsap.timeline({ scrollTrigger: pin("screens") ?? undefined });
-        ch6
-          .fromTo(
-            ".device",
-            { maxWidth: desktop ? 860 : 340 },
-            { maxWidth: desktop ? 460 : 260, duration: 0.45 },
-            0.2,
-          )
-          .to(".device", { maxWidth: desktop ? 260 : 190, borderTopLeftRadius: 28, borderTopRightRadius: 28, borderBottomLeftRadius: 28, borderBottomRightRadius: 28, duration: 0.45 }, 0.55);
-
-        const ch7 = gsap.timeline({ scrollTrigger: pin("perform") ?? undefined });
-        ch7.fromTo(".value", { y: 12 }, { y: 0, stagger: 0.08, duration: 0.4 }, 0.1);
-
-        gsap.from(".service-line", {
+        const tl = gsap.timeline({
+          defaults: { ease: "none" },
           scrollTrigger: {
-            trigger: "#close",
-            start: "top 80%",
-            end: "top 40%",
+            trigger: ".world",
+            start: "top top",
+            end: wide ? "+=640%" : "+=430%",
+            pin: true,
             scrub: true,
+            anticipatePin: 1,
+            invalidateOnRefresh: true,
+            onUpdate: () => markChapter(tl),
           },
-          y: 16,
-          stagger: 0.04,
         });
+
+        const titleHome = wide ? "2.5rem" : "1.55rem";
+        const titlePhone = wide ? "1.2rem" : "1rem";
+
+        tl.addLabel("intro", 0);
+        tl.fromTo(
+          ".browser",
+          { rotateY: -38, rotateX: 16, z: wide ? -320 : -140, scale: 0.78 },
+          { rotateY: 18, rotateX: 4, z: wide ? -40 : -10, scale: 1, duration: 1.15 },
+          0,
+        );
+        tl.fromTo(".rig", { x: wide ? 70 : 0, y: wide ? -36 : -20 }, { x: wide ? 40 : 0, y: wide ? -36 : -20, duration: 1.15 }, 0);
+        tl.set(".browser", { overflow: "visible" }, 0);
+
+        tl.addLabel("approach", 1.15);
+        tl.to(".browser", { rotateY: 0, rotateX: 0, z: wide ? 90 : 30, scale: 1.08, duration: 0.9 }, "approach");
+
+        tl.addLabel("through", 2.05);
+        tl.to(".rig", { x: 0, duration: 0.45 }, "through");
+        tl.to(
+          ".browser",
+          { scale: wide ? 2.25 : 1.48, z: wide ? 280 : 90, rotateY: -8, duration: 1.05 },
+          "through",
+        );
+        tl.to(".chrome-bar", { y: -36, autoAlpha: 0.15, duration: 0.7 }, "through");
+
+        tl.addLabel("reveal", 3.1);
+        tl.to(".browser", { scale: 1, z: 0, rotateY: 0, duration: 0.7 }, "reveal");
+        tl.to(".chrome-bar", { y: 0, autoAlpha: 1, duration: 0.45 }, "reveal");
+
+        tl.addLabel("apart", 3.8);
+        tl.to(".g-nav", { x: -190 * d, y: -120 * d, z: 180, rotateY: -32, duration: 1.25 }, "apart");
+        tl.to(".g-title", { x: 150 * d, y: -60 * d, z: 240, rotateX: 24, duration: 1.25 }, "apart");
+        tl.to(".g-copy", { x: -80 * d, y: 50 * d, z: 100, rotateZ: -8, duration: 1.25 }, "apart");
+        tl.to(".c1", { x: -160 * d, y: 150 * d, z: 140, rotateZ: 14, duration: 1.25 }, "apart");
+        tl.to(".c2", { y: 200 * d, z: 200, rotateX: 32, duration: 1.25 }, "apart");
+        tl.to(".c3", { x: 170 * d, y: 120 * d, z: 160, rotateY: 24, duration: 1.25 }, "apart");
+        tl.to(".url-a", { autoAlpha: 0, y: -16, duration: 0.5 }, "apart+=0.4");
+
+        tl.addLabel("rebuild", 5.15);
+        tl.to(".g-piece", { autoAlpha: 0, duration: 0.45 }, "rebuild");
+        tl.to(".browser", { backgroundColor: "#141210", duration: 1.15 }, "rebuild");
+        tl.fromTo(
+          ".p-photo",
+          { x: -170 * d, y: 30 * d, z: 220, rotateY: -26, autoAlpha: 0 },
+          { x: 0, y: 0, z: 0, rotateY: 0, autoAlpha: 1, duration: 1.35 },
+          "rebuild",
+        );
+        tl.fromTo(
+          ".p-kicker",
+          { x: 80 * d, y: -90 * d, z: 160, autoAlpha: 0 },
+          { x: 0, y: 0, z: 0, autoAlpha: 1, duration: 1.15 },
+          "rebuild+=0.1",
+        );
+        tl.fromTo(
+          ".p-title",
+          { x: 140 * d, y: -20 * d, z: 200, rotateX: -16, autoAlpha: 0 },
+          { x: 0, y: 0, z: 0, rotateX: 0, autoAlpha: 1, duration: 1.25 },
+          "rebuild+=0.15",
+        );
+        tl.fromTo(
+          ".p-copy",
+          { x: 40 * d, y: 80 * d, z: 80, autoAlpha: 0 },
+          { x: 0, y: 0, z: 0, autoAlpha: 1, duration: 1.1 },
+          "rebuild+=0.2",
+        );
+        tl.fromTo(
+          ".p-cta",
+          { x: -60 * d, y: 110 * d, z: 140, autoAlpha: 0 },
+          { x: 0, y: 0, z: 0, autoAlpha: 1, duration: 1.1 },
+          "rebuild+=0.25",
+        );
+        tl.to(".url-b", { autoAlpha: 1, duration: 0.4 }, "rebuild+=0.45");
+
+        tl.addLabel("inside", 6.6);
+        tl.to(".browser", { scale: wide ? 1.7 : 1.28, z: wide ? 150 : 50, duration: 1 }, "inside");
+        tl.to(".p-photo", { scale: 1.2, duration: 1 }, "inside");
+        tl.to(".p-title", { z: 50, duration: 1 }, "inside");
+
+        tl.addLabel("pullback", 7.65);
+        tl.to(".browser", { scale: 1, z: 0, duration: 0.55 }, "pullback");
+        tl.to(".p-photo", { scale: 1, duration: 0.55 }, "pullback");
+        tl.to(".p-title", { z: 0, duration: 0.55 }, "pullback");
+
+        tl.addLabel("devices", 8.25);
+        tl.set(".browser", { overflow: "hidden" }, "devices");
+        tl.to(
+          ".browser",
+          { width: wide ? 500 : 250, height: wide ? 620 : 460, borderRadius: 20, rotateY: -16, duration: 0.75 },
+          "devices",
+        );
+        tl.to(".p-photo", { width: "100%", height: "42%", duration: 0.75 }, "devices");
+        tl.to(".p-kicker, .p-title, .p-copy, .p-cta", { left: "7%", duration: 0.75 }, "devices");
+        tl.to(".p-kicker", { top: "48%", duration: 0.75 }, "devices");
+        tl.to(".p-title", { top: "56%", width: "86%", fontSize: titlePhone, duration: 0.75 }, "devices");
+        tl.to(".p-copy", { top: "74%", width: "86%", duration: 0.75 }, "devices");
+        tl.to(".p-cta", { top: "86%", duration: 0.75 }, "devices");
+
+        tl.to(
+          ".browser",
+          { width: wide ? 280 : 196, height: wide ? 540 : 390, borderRadius: 32, rotateY: 0, duration: 0.75 },
+          "devices+=0.75",
+        );
+
+        tl.addLabel("architecture", 9.85);
+        tl.set(".browser", { overflow: "visible" }, "architecture");
+        tl.to(".browser", { width: wide ? 760 : 310, height: h0, borderRadius: 12, rotateY: 0, duration: 0.55 }, "architecture");
+        tl.to(".p-photo", { width: "46%", height: "100%", z: 80, y: -8, duration: 0.8 }, "architecture");
+        tl.to(".p-kicker, .p-title, .p-copy, .p-cta", { left: "52%", duration: 0.7 }, "architecture");
+        tl.to(".p-kicker", { top: "16%", z: 36, duration: 0.8 }, "architecture");
+        tl.to(".p-title", { top: "26%", width: "42%", z: 48, fontSize: titleHome, duration: 0.8 }, "architecture");
+        tl.to(".p-copy", { top: "50%", width: "40%", z: 12, duration: 0.8 }, "architecture");
+        tl.to(".p-cta", { top: "72%", z: -36, duration: 0.8 }, "architecture");
+        tl.to(".arch-lines, .arch-notes", { autoAlpha: 1, duration: 0.35 }, "architecture+=0.2");
+
+        tl.addLabel("finale", 11.05);
+        tl.set(".browser", { overflow: "hidden" }, "finale");
+        tl.to(".arch-lines, .arch-notes", { autoAlpha: 0, duration: 0.25 }, "finale");
+        tl.to(".p-photo, .p-kicker, .p-title, .p-copy, .p-cta", { x: 0, y: 0, z: 0, rotateX: 0, rotateY: 0, duration: 0.4 }, "finale");
+        tl.to(".browser", { width: w0, height: h0, borderRadius: 12, rotateY: 0, rotateX: 0, duration: 0.4 }, "finale");
+        tl.to(".browser", { scale: wide ? 0.62 : 0.78, z: wide ? -210 : -80, rotateY: -14, rotateX: 8, duration: 0.9 }, "finale+=0.35");
+        tl.to(".rig", { x: wide ? 200 : 0, y: 0, duration: 0.9 }, "finale+=0.35");
+        tl.fromTo(".finale-mark", { autoAlpha: 0, y: 16 }, { autoAlpha: 1, y: 0, duration: 0.4 }, "finale+=0.5");
+
+        show(tl, ".b-gap", 3.7, 1.3);
+        show(tl, ".b-rebuild", 5.15, 1.3);
+        show(tl, ".b-inside", 6.6, 1.15);
+        show(tl, ".b-devices", 8.4, 1.2);
+        show(tl, ".b-arch", 9.95, 0.95);
+        tl.to(".b-intro", { autoAlpha: 0, duration: 0.3 }, 1.85);
+
+        const seek = (id: string) => {
+          const label = marks[id];
+          const st = tl.scrollTrigger;
+          if (!label || !st) return;
+          const time = tl.labels[label] ?? 0;
+          const progress = time / tl.duration();
+          const y = st.start + (st.end - st.start) * progress;
+          window.scrollTo({ top: y, behavior: "auto" });
+        };
+        unregister = registerStorySeek(seek);
+
+        const hash = window.location.hash.replace("#", "");
+        if (hash && marks[hash]) {
+          requestAnimationFrame(() => seek(hash));
+        }
       }, root);
 
       revert = () => ctx.revert();
-      if (dead) ctx.revert();
-      else ScrollTrigger.refresh();
+      if (dead) {
+        ctx.revert();
+        unregister();
+      } else {
+        ScrollTrigger.refresh();
+      }
     })();
 
     return () => {
       dead = true;
+      unregister();
       revert?.();
     };
   }, []);
 
   return (
     <div ref={rootRef} id="story">
-      <section id="impression" className="stage bg-bg">
-        <div className="mx-auto flex h-full max-w-6xl flex-col justify-end px-5 pb-16 md:px-8 md:pb-24">
-          <p className="kicker mb-6 text-xs tracking-widest text-accent uppercase">Studio Aino · Croatia</p>
-          <h1 className="line-a max-w-5xl text-5xl text-fg md:text-8xl">
-            You built something exceptional.
-          </h1>
-          <p className="line-b mt-6 max-w-xl text-2xl text-ivory md:text-4xl">Does the world see it?</p>
-          <div className="mark pointer-events-none absolute top-24 right-8 hidden w-56 overflow-hidden border border-line md:block">
-            <img src="/media/paper.jpg" alt="" className="h-72 w-full object-cover" />
-          </div>
-        </div>
-      </section>
-
-      <section id="disconnect" className="stage bg-bg" style={{ perspective: "1200px" }}>
-        <div className="mx-auto flex h-full max-w-5xl flex-col justify-center px-5 md:px-8">
-          <p className="mb-6 text-xs tracking-widest text-accent uppercase">02 — The gap</p>
-          <h2 className="mb-8 max-w-3xl text-4xl md:text-6xl">
-            An exceptional business deserves an exceptional digital presence.
-          </h2>
-          <div className="browser origin-center border border-line bg-dull text-dull-fg shadow-none">
-            <div className="flex items-center gap-2 border-b border-line/40 px-4 py-3">
-              <span className="size-2 rounded-full bg-muted" />
-              <span className="size-2 rounded-full bg-muted" />
-              <span className="size-2 rounded-full bg-muted" />
-              <span className="ml-3 text-xs">northline-services.example</span>
-            </div>
-            <div className="before-layer p-5 md:p-8">
-              <p className="g-nav mb-6 text-xs tracking-widest uppercase">Home · About · Services · Contact</p>
-              <p className="g-title font-display text-3xl md:text-5xl">Welcome to our company</p>
-              <p className="g-copy mt-3 max-w-lg text-sm">
-                We offer a wide range of solutions for all your needs. Conceptual example — not a client.
-              </p>
-              <div className="g-cards mt-6 grid gap-3 md:grid-cols-3">
-                {["Services", "About us", "Get a quote"].map((label) => (
-                  <div key={label} className="border border-dull-fg/20 p-4 text-sm">
-                    {label}
-                  </div>
-                ))}
+      <section className={motionOn ? "world is-motion" : "world"} aria-label="Studio Aino story">
+        <div className="cam">
+          <div className="rig">
+            <div className="browser">
+              <div className="chrome-bar">
+                <span className="dots" aria-hidden="true">
+                  <i /><i /><i />
+                </span>
+                <span className="url url-a">northline-services.example</span>
+                <span className="url url-b">harbour-and-rye.example</span>
+              </div>
+              <div className="sheet">
+                <p className="piece g-piece g-nav">Home · About · Services · Contact</p>
+                <h3 className="piece g-piece g-title">Welcome to our company</h3>
+                <p className="piece g-piece g-copy">
+                  We offer a wide range of solutions for all your needs. A generic page — not a client.
+                </p>
+                <div className="piece g-piece g-card c1">Services</div>
+                <div className="piece g-piece g-card c2">About us</div>
+                <div className="piece g-piece g-card c3">Get a quote</div>
+                <img className="piece p-piece p-photo" src="/media/table.jpg" alt="" />
+                <p className="piece p-piece p-kicker">Conceptual</p>
+                <h3 className="piece p-piece p-title">Harbour & Rye</h3>
+                <p className="piece p-piece p-copy">Supper, late light, a table worth staying for.</p>
+                <span className="piece p-piece p-cta">Reserve</span>
               </div>
             </div>
           </div>
         </div>
-      </section>
 
-      <section id="transform" className="stage bg-bg">
-        <div className="mx-auto flex h-full max-w-5xl flex-col justify-center px-5 md:px-8">
-          <p className="mb-6 text-xs tracking-widest text-accent uppercase">03 — Transformation</p>
-          <h2 className="mb-8 max-w-3xl text-4xl md:text-6xl">
-            What if your website could change the way people see your business?
-          </h2>
-          <div className="overflow-hidden border border-line bg-raised">
-            <div className="flex items-center gap-2 border-b border-line px-4 py-3 text-xs text-muted">
-              harbour-and-rye.example
-            </div>
-            <div className="after-layer grid md:grid-cols-2">
-              <img src="/media/table.jpg" alt="" className="after-hero h-56 w-full object-cover md:h-80" />
-              <div className="after-copy flex flex-col justify-end p-6 md:p-8">
-                <p className="text-xs tracking-widest text-accent uppercase">Conceptual</p>
-                <p className="mt-3 font-display text-4xl">Harbour & Rye</p>
-                <p className="mt-3 text-muted">Supper, late light, a table worth staying for.</p>
-                <span className="mt-6 w-fit bg-accent px-4 py-2 text-sm text-bg">Reserve</span>
-              </div>
-            </div>
-          </div>
+        <svg className="arch-lines" viewBox="0 0 100 100" aria-hidden="true">
+          <line x1="8" y1="22" x2="92" y2="18" />
+          <line x1="12" y1="48" x2="88" y2="42" />
+          <line x1="18" y1="74" x2="84" y2="68" />
+        </svg>
+        <ul className="arch-notes">
+          <li>Surface — the pages people see</li>
+          <li>Structure — navigation and content</li>
+          <li>Foundation — speed, search, security</li>
+        </ul>
+
+        <div className="beats">
+          <article className="beat b-intro" id="impression">
+            <p className="text-xs tracking-widest text-accent uppercase">Studio Aino</p>
+            <h2 className="mt-3">You built something exceptional.</h2>
+            <p className="mt-3 text-ivory">Does the world see it?</p>
+          </article>
+          <article className="beat b-gap" id="disconnect">
+            <p className="text-xs tracking-widest text-accent uppercase">The ordinary site</p>
+            <h2 className="mt-3">A page is parts.</h2>
+            <p className="mt-3 text-muted">Watch the frame, the type, and the buttons leave each other.</p>
+          </article>
+          <article className="beat b-rebuild" id="transform">
+            <p className="text-xs tracking-widest text-accent uppercase">The same object</p>
+            <h2 className="mt-3">Now it becomes a place.</h2>
+          </article>
+          <article className="beat b-inside" id="design">
+            <p className="text-xs tracking-widest text-accent uppercase">Design</p>
+            <h2 className="mt-3">Step into the picture.</h2>
+          </article>
+          <article className="beat b-devices" id="screens">
+            <p className="text-xs tracking-widest text-accent uppercase">Every screen</p>
+            <h2 className="mt-3">One site. Then the hand.</h2>
+          </article>
+          <article className="beat b-arch" id="build">
+            <p className="text-xs tracking-widest text-accent uppercase">Underneath</p>
+            <h2 className="mt-3">Engineered, not decorated.</h2>
+          </article>
+          <article className="beat b-finale" id="perform">
+            <p className="text-xs tracking-widest text-accent uppercase">For the business</p>
+            <h2 className="mt-3">Clear, fast, and worth contacting.</h2>
+          </article>
         </div>
-      </section>
 
-      <section id="design" className="stage bg-bg">
-        <div className="mx-auto grid h-full max-w-6xl content-center gap-8 px-5 md:grid-cols-12 md:px-8">
-          <div className="specimen md:col-span-5">
-            <p className="text-xs tracking-widest text-accent uppercase">04 — Design</p>
-            <h2 className="mt-4 text-4xl md:text-6xl">Every detail has a purpose.</h2>
-            <p className="mt-4 max-w-md text-muted">
-              Type, space, and image decide whether a visitor understands the offer in a few seconds.
-            </p>
-          </div>
-          <div className="md:col-span-7">
-            <img src="/media/bowl.jpg" alt="Stoneware bowl in warm side light" className="detail-photo mb-4 h-48 w-full object-cover md:h-56" />
-            <div className="grid gap-3 md:grid-cols-3">
-              {[
-                ["Type", "A voice, not a default"],
-                ["Space", "Room to read the offer"],
-                ["Action", "One clear next step"],
-              ].map(([title, body]) => (
-                <div key={title} className="system-row border-t border-line pt-3">
-                  <p className="text-lg">{title}</p>
-                  <p className="text-sm text-muted">{body}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section id="build" className="stage bg-bg">
-        <div className="mx-auto flex h-full max-w-5xl flex-col justify-center px-5 md:px-8">
-          <p className="text-xs tracking-widest text-accent uppercase">05 — Beneath the surface</p>
-          <h2 className="mt-4 max-w-3xl text-4xl md:text-6xl">Beautiful on the surface. Capable underneath.</h2>
-          <div className="mt-10 grid gap-3">
-            {[
-              ["layer layer-visual", "Surface", "The pages people actually see."],
-              ["layer layer-structure", "Structure", "Navigation, content, and a layout that holds together."],
-              ["layer layer-base", "Foundation", "Speed, search, security, and a site that can grow."],
-            ].map(([cls, title, body]) => (
-              <div key={title} className={`${cls} border border-line bg-raised px-5 py-4 md:px-6`}>
-                <p className="text-xl">{title}</p>
-                <p className="text-sm text-muted">{body}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section id="screens" className="stage bg-bg">
-        <div className="mx-auto flex h-full max-w-5xl flex-col items-center justify-center px-5 text-center md:px-8">
-          <p className="text-xs tracking-widest text-accent uppercase">06 — Every screen</p>
-          <h2 className="mt-4 max-w-3xl text-4xl md:text-6xl">One experience. Every device.</h2>
-          <div className="device mt-10 w-full overflow-hidden border border-line bg-raised text-left">
-            <img src="/media/stone.jpg" alt="" className="h-36 w-full object-cover md:h-44" />
-            <div className="p-4">
-              <p className="font-display text-2xl">The same story</p>
-              <p className="mt-1 text-sm text-muted">Rearranged for the hand, the lap, and the desk.</p>
-            </div>
-          </div>
-          <p className="device-note mt-4 text-sm text-muted">Desktop, then tablet, then phone — one composition.</p>
-        </div>
-      </section>
-
-      <section id="perform" className="stage bg-bg">
-        <div className="mx-auto flex h-full max-w-6xl flex-col justify-center px-5 md:px-8">
-          <p className="text-xs tracking-widest text-accent uppercase">07 — For the business</p>
-          <h2 className="mt-4 max-w-3xl text-4xl md:text-6xl">
-            A website should do more than look good.
-          </h2>
-          <div className="mt-10 grid gap-6 md:grid-cols-2">
-            {[
-              ["Clarity", "A visitor knows what you do before they scroll away."],
-              ["A path", "Navigation that leads to a conversation, not a dead end."],
-              ["Speed", "Pages that feel immediate on a phone."],
-              ["Care", "Readable type, working contrast, and a form that can be used."],
-            ].map(([title, body]) => (
-              <div key={title} className="value border-t border-line pt-4">
-                <p className="text-2xl">{title}</p>
-                <p className="mt-2 text-muted">{body}</p>
-              </div>
-            ))}
-          </div>
+        <div className="finale-mark">
+          <strong>Studio Aino</strong>
+          <p className="mt-3 max-w-md text-lg text-ivory">Your business deserves more than a website.</p>
         </div>
       </section>
 
@@ -274,4 +333,26 @@ export function Experience() {
       </section>
     </div>
   );
+}
+
+function show(
+  tl: { fromTo: Function; to: Function },
+  sel: string,
+  at: number,
+  hold: number,
+) {
+  tl.fromTo(sel, { autoAlpha: 0 }, { autoAlpha: 1, duration: 0.28, ease: "none" }, at);
+  tl.to(sel, { autoAlpha: 0, duration: 0.25, ease: "none" }, at + hold);
+}
+
+function markChapter(tl: { time: () => number; labels: Record<string, number> }) {
+  const time = tl.time();
+  let current = "impression";
+  for (const [id, label] of Object.entries(marks)) {
+    if (time + 0.05 >= (tl.labels[label] ?? 0)) current = id;
+  }
+  document.querySelectorAll<HTMLElement>("[data-chapter]").forEach((el) => {
+    if (el.getAttribute("data-chapter") === current) el.dataset.current = "true";
+    else delete el.dataset.current;
+  });
 }

@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { seekStory } from "@/lib/story-scroll";
 import { chapters } from "@/lib/studio";
 
 export function Chrome({ chapter = false }: { chapter?: boolean }) {
@@ -33,7 +34,12 @@ export function Chrome({ chapter = false }: { chapter?: boolean }) {
             <a
               key={item.id}
               href={`/#${item.id}`}
-              className="group flex items-center justify-end gap-3 text-muted"
+              data-chapter={item.id}
+              onClick={(event) => {
+                if (item.id === "close") return;
+                if (seekStory(item.id)) event.preventDefault();
+              }}
+              className="group flex items-center justify-end gap-3 text-muted data-[current=true]:text-fg"
             >
               <span className="hidden text-xs tracking-widest uppercase opacity-0 group-hover:opacity-100 group-focus:opacity-100">
                 {item.label}
