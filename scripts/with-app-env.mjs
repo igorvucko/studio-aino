@@ -20,9 +20,9 @@
  * `process.env`, which is why the merge has to happen before Vite starts.
  */
 import { spawn } from "node:child_process";
-import { readFileSync, realpathSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { constants as osConstants } from "node:os";
-import { dirname, join } from "node:path";
+import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const APP_ENV_REL_PATH = ".grok/app-env.json";
@@ -88,6 +88,39 @@ export function projectRoot() {
 }
 
 /**
+ * Run a bare command such as `vite` with this Node binary.
+ *
+ * `spawn("vite")` fails on Windows: npm's shim is `vite.cmd`, and CreateProcess
+ * will not execute it. The package's JS entry (`node_modules/vite/bin/vite.js`)
+ * works everywhere. Absolute paths and real executables (the tests pass
+ * `process.execPath`) are left untouched.
+ */
+export function resolveLocalBin(command, root) {
+  if (command.includes("/") || command.includes("\\") || existsSync(command)) {
+    return { command, prefix: [], shell: false };
+  }
+  const packaged = join(root, "node_modules", command, "bin", `${command}.js`);
+  if (existsSync(packaged)) {
+    return { command: process.execPath, prefix: [packaged], shell: false };
+  }
+  const shim = join(root, "node_modules", ".bin", command);
+  if (existsSync(shim)) {
+    try {
+      const real = realpathSync(shim);
+      if (/\.(?:mjs|cjs|js)$/.test(real)) {
+        return { command: process.execPath, prefix: [real], shell: false };
+      }
+    } catch {
+      // Not a symlink we can hand to node.
+    }
+  }
+  if (process.platform === "win32" && existsSync(`${shim}.cmd`)) {
+    return { command: `${shim}.cmd`, prefix: [], shell: true };
+  }
+  return { command, prefix: [], shell: false };
+}
+
+/**
  * Whether `moduleUrl` is the script node was asked to run.
  *
  * Both sides are resolved through symlinks: node realpaths `import.meta.url`
@@ -111,7 +144,20 @@ function main(argv) {
     process.exit(2);
   }
   const env = mergeAppEnv(readAppEnv(projectRoot()), process.env);
-  const child = spawn(command, args, { stdio: "inherit", env });
+  const binDir = join(projectRoot(), "node_modules", ".bin");
+  const pathKey = process.platform === "win32" && env.Path && !env.PATH ? "Path" : "PATH";
+  const currentPath = env[pathKey] || "";
+  env[pathKey] = currentPath ? `${binDir}${delimiter}${currentPath}` : binDir;
+  // npm puts node_modules/.bin on PATH, but `spawn("vite")` still fails on
+  // Windows: the shim is vite.cmd and CreateProcess will not run it. Resolve
+  // a local JS bin and run it with this Node binary instead.
+  const launched = resolveLocalBin(command, projectRoot());
+  const child = spawn(launched.command, [...launched.prefix, ...args], {
+    stdio: "inherit",
+    env,
+    shell: launched.shell,
+    windowsHide: true,
+  });
   // The dev server is long-running and is stopped by signalling this wrapper.
   for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"]) {
     process.on(signal, () => child.kill(signal));
